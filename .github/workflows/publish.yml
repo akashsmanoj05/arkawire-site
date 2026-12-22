@@ -32,7 +32,8 @@ jobs:
         working-directory: source
         run: |
           python -m artha.server --db "$RUNNER_TEMP/arkawire.sqlite3" --refresh-only
-          python -m artha.export_static --db "$RUNNER_TEMP/arkawire.sqlite3" --out "$RUNNER_TEMP/arkawire-site" --check-venture-writing
+          curl -fsS --max-time 60 https://arkawire.com/data/history.json -o "$RUNNER_TEMP/history.json" || echo "Starting without past headlines."
+          python -m artha.export_static --history "$RUNNER_TEMP/history.json" --db "$RUNNER_TEMP/arkawire.sqlite3" --out "$RUNNER_TEMP/arkawire-site" --check-venture-writing
           python - <<'PY'
           import json
           import os
