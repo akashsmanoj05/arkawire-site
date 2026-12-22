@@ -3,7 +3,7 @@ name: Publish ArkaWire
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17 1,7,13,19 * * *'
+    - cron: '7,37 * * * *'
 
 concurrency:
   group: arkawire-pages
@@ -28,12 +28,19 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+      # The last run's database remembers feeds and paywall checks. A catalog or code change starts a new one.
+      - name: Reuse the last run's database
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/arkawire.sqlite3
+          key: feeds-${{ hashFiles('source/artha/*.py', 'source/artha/expansion.json') }}-${{ github.run_id }}
+          restore-keys: feeds-${{ hashFiles('source/artha/*.py', 'source/artha/expansion.json') }}-
       - name: Refresh and export public coverage
         working-directory: source
         run: |
           python -m artha.server --db "$RUNNER_TEMP/arkawire.sqlite3" --refresh-only
           curl -fsS --max-time 60 https://arkawire.com/data/history.json -o "$RUNNER_TEMP/history.json" || echo "Starting without past headlines."
-          python -m artha.export_static --history "$RUNNER_TEMP/history.json" --db "$RUNNER_TEMP/arkawire.sqlite3" --out "$RUNNER_TEMP/arkawire-site" --check-venture-writing
+          python -m artha.export_static --history "$RUNNER_TEMP/history.json" --db "$RUNNER_TEMP/arkawire.sqlite3" --out "$RUNNER_TEMP/arkawire-site" --refresh-seconds 1800 --check-venture-writing
           python - <<'PY'
           import json
           import os
